@@ -8,12 +8,12 @@
 
   // Базовые размеры (в пикселях) при масштабе 100 %. Реальные значения считает applyScale()
   // из настройки «Размер колеса», поэтому все зоны наведения и позиции окон меняются вместе.
-  const BASE = { DEADZONE: 30, MID: 62, INNER: 106, BAND_GAP: 1, BAND: 20, ICON_R: 84, ICON_FONT: 20 };
+  const BASE = { DEADZONE: 40, MID: 62, INNER: 106, BAND_GAP: 1, BAND: 20, ICON_R: 84, ICON_FONT: 20 };
   const GAP_PX = 0.5; // зазор между секторами; разделитель на деле рисует обводка 2px
   let DEADZONE, MID, INNER, BAND_GAP, OUTER, R, ICON_R, ICON_FONT, CORNER;
   function applyScale(percent) {
     const k = Math.min(120, Math.max(70, Number(percent) || 100)) / 100;
-    DEADZONE = BASE.DEADZONE * k; // центр: щелчок или отпускание здесь = закрыть
+    DEADZONE = BASE.DEADZONE * k; // прозрачный центр, сквозь него видно текст; щелчок или отпускание здесь = закрыть
     MID = BASE.MID * k; // граница между внутренней половиной сектора («назад») и внешней (со значком категории)
     INNER = BASE.INNER * k; // внешний радиус кольца категорий
     BAND_GAP = BASE.BAND_GAP * k; // радиальный зазор между кольцами
@@ -28,6 +28,9 @@
   const MAIN_COLS = 5;
   const MAIN_CELL = 40;
   const MORE_COLS = 10;
+  const GLIDE = 220; // мс плавного сдвига колеса к месту ввода
+  const PIN_SLOP = 4; // пикселей: пока мышь не сдвинулась дальше, повторный щелчок даёт тот же эмодзи
+  const EDGE = 10; // пикселей от края экрана: курсор здесь выдвигает обрезанное колесо внутрь экрана
   const DWELL = 220; // мс задержки на тонком кольце до открытия окна «Ещё» (если включено по наведению)
   const KEY_PROP = { alt: "altKey", shift: "shiftKey", ctrl: "ctrlKey" };
   const BTN = { left: 0, middle: 1, right: 2 };
@@ -51,13 +54,22 @@
   let cellRects = [];
   let target = null;
   let suppressUntil = 0;
-  let host = null, shadow = null, menu = null, panel = null;
+  let host = null, shadow = null, menu = null, wheel = null, panel = null;
+  let session = 0; // номер открытия меню: сдвиг, запрошенный в прошлом открытии, отменяется
+  let following = false; // колесо привязано к курсору ввода и едет за ним
+  let followPending = false; // сдвиг уже запланирован на ближайшие кадры
+  let pin = null; // {x, y, emoji}: колесо уехало из-под неподвижной мыши, щелчок повторяет этот эмодзи
+  let still = null; // {x, y}: колесо открылось не под мышью, и она ещё не двигалась
+  let approach = false; // мышь едет к колесу снаружи: по дороге категория не выбирается
+  let landed = false; // после сдвига курсор сам оказался внутри колеса: это не возврат «назад»
   let wedges = [], backs = [], bands = [];
 
   // состояние мыши и жеста
   const pressed = new Set(); // кнопки мыши, нажатые прямо сейчас (0, 1, 2)
   const armed = new Set(); // режим «клик»: кнопки, нажатые уже при открытом меню
   let downTarget = null; // поле ввода, которое было активно при первом нажатии жеста
+  let downSeen = false; // поле уже запомнено в pointerdown этого же нажатия
+  let downSel = null; // функция, возвращающая выделение этого поля к моменту первого нажатия
   let holdBtn = -1; // режим «отпускание»: кнопка, отпускание которой выбирает эмодзи
 
   const t = (key) => ewT(settings.lang, key);
@@ -85,8 +97,10 @@
       font-family: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", system-ui, sans-serif; }
     .menu { position: fixed; inset: 0; display: none; }
     .menu.open { display: block; }
-    svg { position: absolute; overflow: visible; filter: drop-shadow(0 6px 16px rgba(10,8,30,.35));
-      animation: pop .09s ease-out; }
+    .wheel { position: absolute; animation: pop .09s ease-out; }
+    /* тень даёт box-shadow, а не filter: она не рисуется под самим кругом и не затемняет прозрачный центр */
+    .shade { position: absolute; inset: 4px; border-radius: 50%; box-shadow: 0 6px 24px rgba(10,8,30,.4); }
+    svg { position: absolute; left: 0; top: 0; overflow: visible; }
     .wedge { fill: #2a2646; stroke: #15122b; stroke-width: 2; stroke-linejoin: round; }
     .wedge.on { fill: #f2b84b; }
     .back { fill: #221e3b; stroke: #15122b; stroke-width: 2; stroke-linejoin: round; transition: fill .12s; }
@@ -98,7 +112,7 @@
     .band.on { fill: #f2b84b; }
     .grip { fill: #f5f1e8; stroke: #f5f1e8; stroke-width: .8; stroke-linejoin: round; opacity: .8; transition: fill .12s, stroke .12s; }
     .band.on + .grip { fill: #15122b; stroke: #15122b; opacity: .85; }
-    .hub { fill: #15122b; }
+    .hub { fill: none; stroke: #15122b; }
     .icon { font-size: 22px; text-anchor: middle; dominant-baseline: central; }
     .panel { position: absolute; box-sizing: border-box; padding: 8px; border-radius: 14px;
       background: #2a2646; color: #f5f1e8; box-shadow: 0 8px 28px rgba(10,8,30,.45);
@@ -111,7 +125,7 @@
     .toast { position: fixed; padding: 6px 12px; border-radius: 999px; background: #2a2646; color: #f5f1e8;
       font: 13px/18px system-ui, sans-serif; box-shadow: 0 6px 18px rgba(10,8,30,.4); transform: translate(-50%, -100%); }
     @keyframes pop { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
-    @media (prefers-reduced-motion: reduce) { svg, .panel { animation: none; } .band, .grip, .back, .chev { transition: none; } }
+    @media (prefers-reduced-motion: reduce) { .wheel, .panel { animation: none; } .band, .grip, .back, .chev { transition: none; } }
   `;
 
   function ensureUI() {
@@ -196,9 +210,8 @@
   function buildMenu() {
     menu.textContent = "";
     const svg = svgEl("svg", { width: 2 * R, height: 2 * R, viewBox: `${-R} ${-R} ${2 * R} ${2 * R}` });
-    svg.style.left = cx - R + "px";
-    svg.style.top = cy - R + "px";
-    svg.appendChild(svgEl("circle", { class: "hub", r: OUTER + 1 })); // тёмная подложка: в зазорах и скруглениях не видно страницу
+    // тёмная подложка-кольцо: в зазорах и скруглениях не видно страницу, а центр остаётся прозрачным
+    svg.appendChild(svgEl("circle", { class: "hub", r: (OUTER + 1 + DEADZONE) / 2, "stroke-width": OUTER + 1 - DEADZONE }));
     wedges = [];
     backs = [];
     bands = [];
@@ -223,8 +236,15 @@
       bands.push(b);
       if (has) svg.appendChild(svgEl("path", { class: "grip", d: gripPath(i) }));
     }
-    svg.appendChild(svgEl("circle", { class: "hub", r: DEADZONE + 2 }));
-    menu.appendChild(svg);
+    wheel = document.createElement("div");
+    wheel.className = "wheel";
+    wheel.style.width = wheel.style.height = 2 * R + "px";
+    wheel.style.left = cx - R + "px";
+    wheel.style.top = cy - R + "px";
+    const shade = document.createElement("div");
+    shade.className = "shade";
+    wheel.append(shade, svg);
+    menu.appendChild(wheel);
     panel = null;
     panelKey = "";
     panelRect = null;
@@ -388,10 +408,13 @@
     panelRect = placePanel(p, i, moreOpen);
     p.style.visibility = "visible";
     panel = p;
+    measureCells();
+  }
 
+  function measureCells() {
     // Прямоугольники ячеек считаем по раскладке, а не по getBoundingClientRect:
     // во время анимации появления у панели есть transform, и рамки получались бы смещёнными.
-    cellRects = [...p.querySelectorAll(".cell")].map((c) => ({
+    cellRects = [...panel.querySelectorAll(".cell")].map((c) => ({
       left: panelRect.left + c.offsetLeft,
       top: panelRect.top + c.offsetTop,
       right: panelRect.left + c.offsetLeft + c.offsetWidth,
@@ -431,6 +454,15 @@
   function update(x, y) {
     lastX = x;
     lastY = y;
+    if (pin) {
+      if (Math.hypot(x - pin.x, y - pin.y) <= PIN_SLOP) return; // мышь стоит на месте: выбор прежний
+      pin = null;
+    }
+    if (still) {
+      if (Math.hypot(x - still.x, y - still.y) <= PIN_SLOP) return;
+      still = null;
+    }
+    if (!(locked >= 0 && inRect(panelRect, x, y))) revealAtEdge(x, y);
     const dx = x - cx, dy = y - cy;
     const r = Math.hypot(dx, dy);
     const s = sectorAt(dx, dy);
@@ -438,13 +470,16 @@
     // Курсор над открытым окном имеет приоритет над кольцами под ним.
     zone = locked >= 0 && inRect(panelRect, x, y) ? "panel" : zoneAt(r);
     backHover = -1;
-    if (zone === "hub" || zone === "back") {
+    const inside = zone === "hub" || zone === "back";
+    if (!inside) landed = false;
+    if (inside || zone === "cat") approach = false;
+    if (inside && !(landed && locked >= 0)) {
       // возврат во внутреннюю половину (или в центр) снимает выбор категории и прячет окно
       locked = -1;
       moreOpen = false;
       if (zone === "back") backHover = s;
-    } else if (zone !== "panel") {
-      if (locked < 0) locked = s; // первая категория, до которой дошёл курсор
+    } else if (!inside && zone !== "panel") {
+      if (locked < 0) { if (!approach) locked = s; } // первая категория, до которой дошёл курсор
       else if (zone === "cat" && s === locked) moreOpen = false; // вернулись на свой значок: снова основное окно
       // чужие значки и кольца, пока категория выбрана, ничего не переключают
     }
@@ -499,6 +534,33 @@
     return false;
   }
 
+  // Выделение внутри редактируемого элемента (в том числе в Shadow DOM) или null.
+  function selectionIn(el) {
+    const root = el.getRootNode();
+    const sel = root.getSelection ? root.getSelection() : document.getSelection();
+    return sel && sel.focusNode && el.contains(sel.focusNode) ? sel : null;
+  }
+
+  // Запоминает выделение поля, в котором уже печатают, и возвращает функцию для его восстановления.
+  // Нужно потому, что первое нажатие жеста может переставить курсор ввода или сбросить его в начало.
+  function saveSelection(el) {
+    if (!el || el !== deepActive()) return null;
+    if (el.isContentEditable) {
+      const sel = selectionIn(el);
+      if (!sel) return null;
+      const { anchorNode, anchorOffset, focusNode, focusOffset } = sel;
+      return () => {
+        if (!el.contains(anchorNode) || !el.contains(focusNode)) return;
+        const root = el.getRootNode();
+        const now = root.getSelection ? root.getSelection() : document.getSelection();
+        now.setBaseAndExtent(anchorNode, anchorOffset, focusNode, focusOffset);
+      };
+    }
+    const { selectionStart, selectionEnd, selectionDirection } = el;
+    if (selectionStart == null) return null; // например, type=email
+    return () => el.setSelectionRange(selectionStart, selectionEnd, selectionDirection);
+  }
+
   function findTarget(e) {
     const a = deepActive();
     if (isEditable(a)) return a;
@@ -522,6 +584,7 @@
     toast(`${t("copied")} ${emoji}`);
   }
 
+  // Возвращает true, если эмодзи вставлен в поле (а не скопирован в буфер).
   function insert(emoji) {
     if (target && target.isConnected) {
       target.focus();
@@ -536,9 +599,197 @@
           ok = true;
         } catch (_) {}
       }
-      if (ok) return;
+      if (ok) return true;
     }
     copy(emoji);
+    return false;
+  }
+
+  // ---------- сдвиг к месту ввода ----------
+  const MIRROR_PROPS = ["direction", "fontFamily", "fontSize", "fontStyle", "fontVariant", "fontWeight", "fontStretch",
+    "fontKerning", "fontFeatureSettings", "letterSpacing", "wordSpacing", "lineHeight", "textAlign", "textIndent",
+    "textTransform", "tabSize", "wordBreak", "overflowWrap", "lineBreak"];
+
+  const caretBox = (x, top, bottom) => ({ x, top, bottom });
+
+  // Положение курсора ввода в обычном тексте страницы (contenteditable). Саму страницу не меняем.
+  function rangeCaret(node, offset) {
+    const range = document.createRange();
+    range.setStart(node, offset);
+    range.collapse(true);
+    const own = range.getClientRects();
+    if (own.length) { const r = own[own.length - 1]; return caretBox(r.left, r.top, r.bottom); }
+    const rtl = (n) => getComputedStyle(n.nodeType === 1 ? n : n.parentElement).direction === "rtl";
+    // граница между элементами: сначала то, что стоит после курсора (в том числе <br> пустой строки)
+    const next = node.nodeType === 1 ? node.childNodes[offset] : null;
+    if (next) {
+      const r = next.nodeType === 1 ? next.getBoundingClientRect() : (range.selectNode(next), range.getClientRects()[0]);
+      if (r && r.height) {
+        // блок (абзац) может быть многострочным: курсор стоит в его первой строке
+        const h = next.nodeType === 1 && next.tagName !== "BR" ? Math.min(r.height, lineBox(next)) : r.height;
+        return caretBox(rtl(node) ? r.right : r.left, r.top, r.top + h);
+      }
+    }
+    // иначе край того, что перед курсором
+    if (offset > 0) {
+      range.setStart(node, offset - 1);
+      const prev = range.getClientRects();
+      if (prev.length) {
+        const r = prev[prev.length - 1];
+        return caretBox(rtl(node) ? r.left : r.right, r.top, r.bottom);
+      }
+    }
+    return null;
+  }
+
+  function lineBox(el) {
+    const st = getComputedStyle(el);
+    return parseFloat(st.lineHeight) || (parseFloat(st.fontSize) || 16) * 1.2;
+  }
+
+  // Пустой редактор: у курсора ввода нет координат, он стоит в начале первой строки.
+  function emptyCaret(el) {
+    const st = getComputedStyle(el), b = el.getBoundingClientRect(), num = (v) => parseFloat(v) || 0;
+    if (!b.width || !b.height) return null;
+    const left = b.left + num(st.borderLeftWidth) + num(st.paddingLeft);
+    const right = b.right - num(st.borderRightWidth) - num(st.paddingRight);
+    const top = b.top + num(st.borderTopWidth) + num(st.paddingTop);
+    const rtl = st.direction === "rtl", al = st.textAlign;
+    const x = al === "center" ? (left + right) / 2 : al === "right" || al === (rtl ? "start" : "end") ? right : left;
+    return caretBox(x, top, top + lineBox(el));
+  }
+
+  // У input и textarea браузер не сообщает координаты курсора: повторяем текст в невидимой копии
+  // с теми же шрифтом и шириной (внутри своего Shadow DOM) и измеряем её.
+  function fieldCaret(el) {
+    const st = getComputedStyle(el), box = el.getBoundingClientRect();
+    if (!el.offsetWidth || !el.offsetHeight) return null;
+    const kx = box.width / el.offsetWidth, ky = box.height / el.offsetHeight; // поле может быть под transform: scale
+    const num = (v) => parseFloat(v) || 0;
+    const multi = el.tagName === "TEXTAREA";
+    // у input часть версий Chrome включает отступ в clientLeft, поэтому рамки берём из стилей;
+    // у textarea нужны именно client-размеры: они без полосы прокрутки
+    const bl = multi ? el.clientLeft : num(st.borderLeftWidth), bt = multi ? el.clientTop : num(st.borderTopWidth);
+    const cw = multi ? el.clientWidth : el.offsetWidth - bl - num(st.borderRightWidth);
+    const ch = multi ? el.clientHeight : el.offsetHeight - bt - num(st.borderBottomWidth);
+    const width = cw - num(st.paddingLeft) - num(st.paddingRight);
+    const height = ch - num(st.paddingTop) - num(st.paddingBottom);
+    const text = el.type === "password" ? "•".repeat(el.value.length) : el.value;
+    const m = document.createElement("div");
+    for (const k of MIRROR_PROPS) m.style[k] = st[k];
+    Object.assign(m.style, { position: "fixed", left: "0", top: "0", visibility: "hidden", boxSizing: "content-box",
+      width: width + "px", whiteSpace: multi ? (st.whiteSpace === "pre" ? "pre" : "pre-wrap") : "pre" });
+    const node = document.createTextNode(text + "\u200b"); // невидимый символ в конце: иначе у последней пустой строки нет высоты
+    m.appendChild(node);
+    menu.appendChild(m);
+    const at = Math.min(el.selectionEnd ?? text.length, text.length);
+    const c = rangeCaret(node, at);
+    const mh = m.offsetHeight;
+    m.remove();
+    if (!c) return null;
+    const left = bl + num(st.paddingLeft) - el.scrollLeft;
+    // в однострочном поле текст стоит посередине по высоте
+    const top = bt + num(st.paddingTop) + (multi ? -el.scrollTop : (height - mh) / 2);
+    return caretBox(box.left + (left + c.x) * kx, box.top + (top + c.top) * ky, box.top + (top + c.bottom) * ky);
+  }
+
+  function caretPoint() {
+    if (!target || !target.isConnected) return null;
+    let c = null;
+    if (target.isContentEditable) {
+      const sel = selectionIn(target);
+      if (sel) c = rangeCaret(sel.focusNode, sel.focusOffset);
+      if (!c) {
+        const n = sel && sel.focusNode;
+        const inner = n && (n.nodeType === 1 ? n : n.parentElement);
+        c = (inner && emptyCaret(inner)) || emptyCaret(target);
+      }
+    } else c = fieldCaret(target);
+    if (!c) return null;
+    // прокрученное поле: курсор не может быть вне его видимой части
+    const b = target.getBoundingClientRect();
+    const x = Math.max(b.left, Math.min(c.x, b.right));
+    const y = Math.max(b.top, Math.min((c.top + c.bottom) / 2, b.bottom));
+    if (x < 0 || y < 0 || x > window.innerWidth || y > window.innerHeight) return null;
+    return { x, y, h: c.bottom - c.top };
+  }
+
+  // Где поставить центр: на курсор ввода. У края экрана центр чуть отступает внутрь, чтобы уместилось
+  // больше секторов, но курсор ввода при этом всегда остаётся в прозрачном окошке.
+  const fit = (v, size) => (size < 2 * R ? v : Math.max(R, Math.min(v, size - R)));
+  function glidePoint(c) {
+    const dx = fit(c.x, window.innerWidth) - c.x, dy = fit(c.y, window.innerHeight) - c.y;
+    const slack = Math.max(0, DEADZONE - c.h / 2 - 6), len = Math.hypot(dx, dy);
+    const k = len > slack ? slack / len : 1;
+    return [c.x + dx * k, c.y + dy * k];
+  }
+
+  // Плавно перевести элемент из того места, где он виден сейчас, в новое.
+  function slideTo(el, left, top) {
+    const mid = (r) => [(r.left + r.right) / 2, (r.top + r.bottom) / 2];
+    const [x0, y0] = mid(el.getBoundingClientRect());
+    el.getAnimations().forEach((a) => a.cancel());
+    el.style.left = left + "px";
+    el.style.top = top + "px";
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const [x1, y1] = mid(el.getBoundingClientRect());
+    el.animate([{ transform: `translate(${x0 - x1}px, ${y0 - y1}px)` }, { transform: "none" }],
+      { duration: GLIDE, easing: "cubic-bezier(.22,.8,.3,1)" });
+  }
+
+  // Перенести центр колеса в новую точку вместе с открытым окном.
+  function moveWheel(nx, ny) {
+    const dx = nx - cx, dy = ny - cy;
+    cx = nx;
+    cy = ny;
+    slideTo(wheel, cx - R, cy - R);
+    if (!panel) return;
+    const old = panelRect, M = 8;
+    const next = { left: old.left + dx, top: old.top + dy, right: old.right + dx, bottom: old.bottom + dy };
+    const fits = next.left >= M && next.top >= M && next.right <= window.innerWidth - M && next.bottom <= window.innerHeight - M;
+    if (fits) panelRect = next;
+    else { // на новом месте окно не помещается: выбираем позицию заново
+      panelRect = placePanel(panel, locked, moreOpen);
+      panel.style.left = old.left + "px";
+      panel.style.top = old.top + "px";
+    }
+    slideTo(panel, panelRect.left, panelRect.top);
+    measureCells();
+  }
+
+  // Поле ввода часто прижато к краю экрана, и часть колеса обрезана. Если довести мышь по колесу
+  // до этого края, оно выдвигается внутрь, и все секторы становятся доступны.
+  function revealAtEdge(x, y) {
+    const r = Math.hypot(x - cx, y - cy);
+    if (r < DEADZONE || r > OUTER) return;
+    const axis = (c, p, size) => {
+      const f = fit(c, size);
+      return (f > c && p <= EDGE) || (f < c && p >= size - EDGE) ? f : c;
+    };
+    const nx = axis(cx, x, window.innerWidth), ny = axis(cy, y, window.innerHeight);
+    if (Math.hypot(nx - cx, ny - cy) >= 1) moveWheel(nx, ny);
+  }
+
+  // Подвинуть колесо к курсору ввода: после вставки, набора, удаления, стрелок и прокрутки.
+  function followCaret() {
+    if (!isOpen || !following || followPending) return;
+    followPending = true;
+    const id = session;
+    // ждём два кадра: редакторы и растущие поля перерисовываются уже после события ввода
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      followPending = false;
+      if (!isOpen || id !== session) return;
+      const c = caretPoint();
+      if (!c) return;
+      const [nx, ny] = glidePoint(c);
+      if (Math.hypot(nx - cx, ny - cy) < 1) return;
+      moveWheel(nx, ny);
+      // координаты уже новые, а мышь на месте: до её движения выбор остаётся прежним
+      if (!pin && cellIdx >= 0) pin = { x: lastX, y: lastY, emoji: curList[cellIdx] };
+      else if (!pin && !still) still = { x: lastX, y: lastY };
+      if (locked < 0) approach = Math.hypot(lastX - cx, lastY - cy) > OUTER;
+      landed = !inRect(panelRect, lastX, lastY) && Math.hypot(lastX - cx, lastY - cy) <= MID;
+    }));
   }
 
   function remember(emoji) {
@@ -554,14 +805,30 @@
     cy = lastY = e.clientY;
     locked = -1; backHover = -1; cellIdx = -1; zone = "hub";
     moreOpen = false;
+    pin = still = null; landed = approach = following = false; session++;
     curList = []; cellRects = [];
     data = settings.sectors.map((s) => ewLists(s));
     // Внешний сегмент над избранным: последние использованные эмодзи.
     data[0].extra = recent.slice(0, EW_RECENT_MAX);
     target = preferred && preferred.isConnected ? preferred : findTarget(e);
-    if (target && target !== deepActive()) target.focus();
+    if (target && (target !== deepActive() || (target.isContentEditable && !selectionIn(target)))) {
+      target.focus();
+      if (target === preferred && downSel) try { downSel(); } catch (_) {}
+    } else if (target && target === preferred && settings.openAt === "caret" && downSel) {
+      try { downSel(); } catch (_) {} // жест внутри самого поля не должен переставлять курсор ввода
+    }
+    menu.textContent = "";
+    menu.classList.add("open"); // до измерения курсора ввода: в скрытом меню размеры не считаются
+    if (settings.openAt === "caret") {
+      const c = caretPoint(); // нет поля или курсор ввода не виден: колесо открывается под мышью
+      if (c) {
+        [cx, cy] = glidePoint(c);
+        following = true;
+        still = { x: lastX, y: lastY };
+        approach = Math.hypot(lastX - cx, lastY - cy) > OUTER;
+      }
+    }
     buildMenu();
-    menu.classList.add("open");
     // пока меню открыто, слой поверх страницы забирает курсор: везде обычная стрелка,
     // а не текстовый курсор или «рука» элемента под мышью (сами события по-прежнему ловятся на window)
     host.style.pointerEvents = "auto";
@@ -592,21 +859,35 @@
     }
   }
 
-  // Режим «клик»: вставить (левая), скопировать (правая); Shift или средняя кнопка оставляют меню открытым.
+  // Режим «клик»: левая вставляет и закрывает, правая (или Shift + левая) вставляет и оставляет меню открытым,
+  // средняя копирует. Если меню осталось открытым, оно плавно переезжает к месту ввода.
   function pick(emoji, copyIt, keepOpen) {
-    if (copyIt) copy(emoji); else insert(emoji);
+    const inserted = copyIt ? (copy(emoji), false) : insert(emoji);
     remember(emoji);
     if (!keepOpen) closeMenu();
+    else if (inserted) {
+      following = true;
+      if (!pin) pin = { x: lastX, y: lastY, emoji }; // пока мышь на месте, повторный щелчок даёт тот же эмодзи
+      followCaret();
+    }
   }
 
   function clickAction(e) {
     const x = e.clientX, y = e.clientY;
     const dx = x - cx, dy = y - cy, r = Math.hypot(dx, dy);
-    const copyIt = e.button === 2;
+    const copyIt = e.button === 1;
     // Shift служит активатором в комбинации «Shift + правая»: тогда он зажат всё время и «оставить открытым» не означает
     const shiftKeeps = e.shiftKey && !(trig.mode === "click" && trig.first === "shift");
-    const keepOpen = shiftKeeps || e.button === 1;
+    const keepOpen = shiftKeeps || e.button === 2;
 
+    if (pin) return pick(pin.emoji, copyIt, keepOpen); // колесо уехало, а мышь стоит на месте: тот же эмодзи ещё раз
+    if (still) { // щелчок, пока мышь ещё не двигалась: сначала показать, что под ней
+      still = null;
+      if (r >= DEADZONE && r <= OUTER) {
+        update(x, y);
+        if (r <= INNER) return;
+      }
+    }
     if (cellIdx >= 0) return pick(curList[cellIdx], copyIt, keepOpen); // эмодзи в открытом окне
     if (zone === "panel") return; // пустое место внутри окна
     if (r < DEADZONE) return closeMenu(); // центр
@@ -668,14 +949,24 @@
       return;
     }
     // первое нажатие жеста: запоминаем поле до того, как нажатие уберёт из него фокус
-    if (pressed.size <= 1) downTarget = findTarget(e);
+    if (pressed.size <= 1 && !downSeen) rememberField(e);
+    downSeen = false;
   }, true);
+
+  function rememberField(e) {
+    downTarget = findTarget(e);
+    downSel = saveSelection(downTarget);
+  }
 
   // Современные сайты слушают pointer-события: гасим и их, но не отменяем (иначе пропадёт mousedown).
   window.addEventListener("pointerdown", (e) => {
     if (e.pointerType && e.pointerType !== "mouse") return;
     syncPressed(e);
     if (isOpen || opensOn(e)) e.stopImmediatePropagation();
+    else if (pressed.size <= 1) { // раньше mousedown: некоторые сайты снимают фокус с поля уже здесь
+      rememberField(e);
+      downSeen = true;
+    }
   }, true);
   window.addEventListener("pointerup", (e) => {
     if (e.pointerType && e.pointerType !== "mouse") return;
@@ -718,6 +1009,11 @@
   }
   for (const type of ["selectstart", "dragstart"]) {
     window.addEventListener(type, (e) => { if (isOpen) e.preventDefault(); }, true);
+  }
+
+  // Курсор ввода сдвинулся (набор, удаление, стрелки, отмена, прокрутка): колесо едет за ним.
+  for (const type of ["input", "keyup", "selectionchange", "scroll", "resize"]) {
+    window.addEventListener(type, followCaret, { capture: true, passive: true });
   }
 
   window.addEventListener("keydown", (e) => {

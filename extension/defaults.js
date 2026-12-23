@@ -203,6 +203,7 @@ function ewNormalize(saved) {
     first: EW_DEFAULTS.first, second: EW_DEFAULTS.second,
     hold: EW_DEFAULTS.hold, activator: EW_DEFAULTS.activator,
     moreOn: EW_DEFAULTS.moreOn,
+    openAt: "caret", // где открывать колесо: caret (на курсоре ввода) или mouse (под курсором мыши)
     scale: EW_DEFAULTS.scale,
     lang: typeof ewDetectLang === "function" ? ewDetectLang() : "en",
     sectors: EW_DEFAULTS.sectors.map((s) => ({ ...s }))
@@ -211,6 +212,7 @@ function ewNormalize(saved) {
   if (["click", "hold"].includes(saved.mode)) out.mode = saved.mode;
   if (["rl", "sr", "al", "custom"].includes(saved.preset)) out.preset = saved.preset;
   if (["hover", "click"].includes(saved.moreOn)) out.moreOn = saved.moreOn;
+  if (["caret", "mouse"].includes(saved.openAt)) out.openAt = saved.openAt;
   for (const k of ["first", "second", "hold", "activator"]) if (typeof saved[k] === "string") out[k] = saved[k];
   ewFixCustom(out);
   if (Number.isFinite(Number(saved.scale)) && saved.scale !== null && saved.scale !== "") {
@@ -258,7 +260,7 @@ async function ewLoad() {
   const legacy = d.settings || {};
   const current = d.cfg?.layout === EW_SECTORS;
   return ewNormalize({
-    mode: d.cfg?.mode, preset: d.cfg?.preset, moreOn: d.cfg?.moreOn,
+    mode: d.cfg?.mode, preset: d.cfg?.preset, moreOn: d.cfg?.moreOn, openAt: d.cfg?.openAt,
     first: d.cfg?.first, second: d.cfg?.second, hold: d.cfg?.hold, activator: d.cfg?.activator,
     scale: d.cfg?.scale ?? legacy.scale,
     lang: d.cfg?.lang ?? legacy.lang,
@@ -268,7 +270,7 @@ async function ewLoad() {
 }
 
 async function ewSave(s) {
-  const items = { cfg: { mode: s.mode, preset: s.preset, first: s.first, second: s.second, hold: s.hold, activator: s.activator, moreOn: s.moreOn, scale: s.scale, lang: s.lang, layout: EW_SECTORS } };
+  const items = { cfg: { mode: s.mode, preset: s.preset, first: s.first, second: s.second, hold: s.hold, activator: s.activator, moreOn: s.moreOn, openAt: s.openAt, scale: s.scale, lang: s.lang, layout: EW_SECTORS } };
   s.sectors.forEach((x, i) => { items[EW_SECTOR_KEYS[i]] = x; });
   await chrome.storage.sync.set(items);
   await chrome.storage.sync.remove("settings");

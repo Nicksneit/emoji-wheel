@@ -1,0 +1,2 @@
+# Only for the tests in tests/: the extension itself has no dependencies.
+playwright>=1.45

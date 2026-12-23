@@ -27,20 +27,21 @@
 
 <section id="en" lang="en">
   <h1>Emoji Wheel — Privacy Policy</h1>
-  <p class="muted">Last updated: November 8, 2026</p>
+  <p class="muted">Last updated: December 23, 2026</p>
   <p><strong>In short:</strong> Emoji Wheel does not collect, transmit, sell or share any personal data. Everything the extension stores stays in your browser.</p>
 
   <h2>What the extension stores</h2>
   <ul>
-    <li><strong>Your settings</strong> (trigger method, key, interface language, category names, icons and emoji lists) are saved with <code>chrome.storage.sync</code>. They live in your Chrome profile and, if you have turned on Chrome Sync, are synced by Google through your Google account. The developer has no access to them.</li>
+    <li><strong>Your settings</strong> (opening combination, interface language, wheel size, category names, icons and emoji lists) are saved with <code>chrome.storage.sync</code>. They live in your Chrome profile and, if you have turned on Chrome Sync, are synced by Google through your Google account. The developer has no access to them.</li>
     <li><strong>Recently used emoji</strong> (up to 25) are saved with <code>chrome.storage.local</code> and never leave your device.</li>
   </ul>
 
   <h2>What the extension does on web pages</h2>
-  <p>A content script runs on web pages so that the radial menu can open where you are typing. It only reacts to your gesture (a modifier key with the right mouse button, or the right button with a left click), reads the pointer position and checks whether the focused element is an editable text field, so that the chosen emoji can be inserted there. It does not read, record, store or transmit page content, text you type, form values, web addresses or your browsing history.</p>
+  <p>A content script runs on web pages so that the radial menu can open where you are typing. It opens only on the mouse combination you choose in the settings, reads the pointer position and checks whether the focused element is an editable text field, so that the chosen emoji can be inserted there.</p>
+  <p>To place the menu at your text cursor and keep it there while the menu is open, the script measures where the cursor is. In plain text fields this means laying out a temporary invisible copy of the field's text for an instant (for password fields, only its length). This happens entirely on your device; the copy is discarded immediately. The extension does not record, store or transmit page content, text you type, form values, web addresses or your browsing history.</p>
 
   <h2>Clipboard</h2>
-  <p>If no text field is focused when you choose an emoji, the extension copies that single emoji to your clipboard so you can paste it. It never reads the clipboard.</p>
+  <p>If you choose an emoji with the middle mouse button, or no text field is focused, the extension copies that single emoji to your clipboard so you can paste it. It never reads the clipboard.</p>
 
   <h2>Third parties</h2>
   <p>The extension contains no analytics, advertising, trackers or remotely hosted code, and it does not communicate with any server operated by the developer or anyone else.</p>
@@ -52,25 +53,26 @@
   <p>If this policy changes, the new version will be published at this address with an updated date.</p>
 
   <h2>Contact</h2>
-  <p>Questions about this policy: <a href="mailto:YOUR-EMAIL@example.com">nicknvlife@gmail.com</a></p>
+  <p>Questions about this policy: <a href="mailto:nicknvlife@gmail.com">nicknvlife@gmail.com</a></p>
 </section>
 
 <section id="ru" lang="ru">
   <h1>Emoji Wheel — политика конфиденциальности</h1>
-  <p class="muted">Обновлено: 8 ноября 2026 г.</p>
+  <p class="muted">Обновлено: 23 декабря 2026 г.</p>
   <p><strong>Коротко:</strong> Emoji Wheel не собирает, не передаёт, не продаёт и не раскрывает никакие персональные данные. Всё, что хранит расширение, остаётся в вашем браузере.</p>
 
   <h2>Что хранит расширение</h2>
   <ul>
-    <li><strong>Ваши настройки</strong> (способ вызова, клавиша, язык интерфейса, названия и значки категорий, списки эмодзи) сохраняются через <code>chrome.storage.sync</code>. Они находятся в вашем профиле Chrome и, если включена синхронизация Chrome, синхронизируются Google через ваш аккаунт Google. У разработчика к ним доступа нет.</li>
+    <li><strong>Ваши настройки</strong> (комбинация вызова, язык интерфейса, размер колеса, названия и значки категорий, списки эмодзи) сохраняются через <code>chrome.storage.sync</code>. Они находятся в вашем профиле Chrome и, если включена синхронизация Chrome, синхронизируются Google через ваш аккаунт Google. У разработчика к ним доступа нет.</li>
     <li><strong>Недавно использованные эмодзи</strong> (до 25) сохраняются через <code>chrome.storage.local</code> и не покидают ваше устройство.</li>
   </ul>
 
   <h2>Что расширение делает на веб-страницах</h2>
-  <p>На страницах работает скрипт, чтобы круговое меню могло открыться там, где вы печатаете. Он реагирует только на ваш жест (клавиша-модификатор с правой кнопкой мыши или правая кнопка с левым щелчком), читает положение указателя и проверяет, является ли активный элемент полем для ввода текста, чтобы вставить туда выбранный эмодзи. Он не читает, не записывает, не сохраняет и не передаёт содержимое страниц, набираемый вами текст, значения форм, адреса страниц и историю просмотров.</p>
+  <p>На страницах работает скрипт, чтобы круговое меню могло открыться там, где вы печатаете. Меню открывается только по выбранной вами в настройках комбинации с мышью; скрипт читает положение указателя и проверяет, является ли активный элемент полем для ввода текста, чтобы вставить туда выбранный эмодзи. </p>
+  <p>Чтобы поставить меню на курсор ввода и удерживать его там, пока меню открыто, скрипт измеряет положение этого курсора. В обычных текстовых полях для этого на мгновение создаётся невидимая копия текста поля (для полей пароля учитывается только длина). Всё происходит на вашем устройстве, копия сразу удаляется. Расширение не записывает, не сохраняет и не передаёт содержимое страниц, набираемый вами текст, значения форм, адреса страниц и историю просмотров.</p>
 
   <h2>Буфер обмена</h2>
-  <p>Если при выборе эмодзи нет активного поля ввода, расширение копирует этот единственный эмодзи в буфер обмена, чтобы вы могли его вставить. Содержимое буфера обмена расширение никогда не читает.</p>
+  <p>Если вы выбрали эмодзи средней кнопкой мыши или активного поля ввода нет, расширение копирует этот единственный эмодзи в буфер обмена, чтобы вы могли его вставить. Содержимое буфера обмена расширение никогда не читает.</p>
 
   <h2>Третьи лица</h2>
   <p>В расширении нет аналитики, рекламы, трекеров и удалённо загружаемого кода, и оно не обращается ни к каким серверам разработчика или других лиц.</p>
@@ -82,25 +84,26 @@
   <p>Если политика изменится, новая версия будет опубликована по этому адресу с новой датой.</p>
 
   <h2>Контакты</h2>
-  <p>Вопросы по политике: <a href="mailto:YOUR-EMAIL@example.com">nicknvlife@gmail.com</a></p>
+  <p>Вопросы по политике: <a href="mailto:nicknvlife@gmail.com">nicknvlife@gmail.com</a></p>
 </section>
 
 <section id="uk" lang="uk">
   <h1>Emoji Wheel — політика конфіденційності</h1>
-  <p class="muted">Оновлено: 8 листопада 2026 р.</p>
+  <p class="muted">Оновлено: 23 грудня 2026 р.</p>
   <p><strong>Коротко:</strong> Emoji Wheel не збирає, не передає, не продає і не розкриває жодних персональних даних. Усе, що зберігає розширення, залишається у вашому браузері.</p>
 
   <h2>Що зберігає розширення</h2>
   <ul>
-    <li><strong>Ваші налаштування</strong> (спосіб виклику, клавіша, мова інтерфейсу, назви та значки категорій, списки емодзі) зберігаються через <code>chrome.storage.sync</code>. Вони перебувають у вашому профілі Chrome і, якщо ввімкнена синхронізація Chrome, синхронізуються Google через ваш обліковий запис Google. Розробник не має до них доступу.</li>
+    <li><strong>Ваші налаштування</strong> (комбінація виклику, мова інтерфейсу, розмір колеса, назви та значки категорій, списки емодзі) зберігаються через <code>chrome.storage.sync</code>. Вони перебувають у вашому профілі Chrome і, якщо ввімкнена синхронізація Chrome, синхронізуються Google через ваш обліковий запис Google. Розробник не має до них доступу.</li>
     <li><strong>Нещодавно використані емодзі</strong> (до 25) зберігаються через <code>chrome.storage.local</code> і не залишають ваш пристрій.</li>
   </ul>
 
   <h2>Що розширення робить на вебсторінках</h2>
-  <p>На сторінках працює скрипт, щоб кругове меню могло відкритися там, де ви друкуєте. Він реагує лише на ваш жест (клавіша-модифікатор із правою кнопкою миші або права кнопка з лівим кліком), зчитує положення вказівника та перевіряє, чи є активний елемент полем для введення тексту, щоб вставити туди обраний емодзі. Він не читає, не записує, не зберігає і не передає вміст сторінок, текст, який ви набираєте, значення форм, адреси сторінок та історію перегляду.</p>
+  <p>На сторінках працює скрипт, щоб кругове меню могло відкритися там, де ви друкуєте. Меню відкривається лише за вибраною вами в налаштуваннях комбінацією з мишею; скрипт зчитує положення вказівника та перевіряє, чи є активний елемент полем для введення тексту, щоб вставити туди обраний емодзі. </p>
+  <p>Щоб поставити меню на курсор введення й утримувати його там, поки меню відкрите, скрипт вимірює положення цього курсора. У звичайних текстових полях для цього на мить створюється невидима копія тексту поля (для полів пароля враховується лише довжина). Усе відбувається на вашому пристрої, копія одразу видаляється. Розширення не записує, не зберігає і не передає вміст сторінок, текст, який ви набираєте, значення форм, адреси сторінок та історію перегляду.</p>
 
   <h2>Буфер обміну</h2>
-  <p>Якщо під час вибору емодзі немає активного поля введення, розширення копіює цей єдиний емодзі в буфер обміну, щоб ви могли його вставити. Вміст буфера обміну розширення ніколи не читає.</p>
+  <p>Якщо ви вибрали емодзі середньою кнопкою миші або активного поля введення немає, розширення копіює цей єдиний емодзі в буфер обміну, щоб ви могли його вставити. Вміст буфера обміну розширення ніколи не читає.</p>
 
   <h2>Треті сторони</h2>
   <p>У розширенні немає аналітики, реклами, трекерів і віддалено завантажуваного коду, і воно не звертається до жодних серверів розробника чи інших осіб.</p>
@@ -112,7 +115,7 @@
   <p>Якщо політика зміниться, нова версія буде опублікована за цією адресою з новою датою.</p>
 
   <h2>Контакти</h2>
-  <p>Питання щодо політики: <a href="mailto:YOUR-EMAIL@example.com">nicknvlife@gmail.com</a></p>
+  <p>Питання щодо політики: <a href="mailto:nicknvlife@gmail.com">nicknvlife@gmail.com</a></p>
 </section>
 </main>
 </body>

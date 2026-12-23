@@ -23,6 +23,8 @@
     font: 15px/1.55 system-ui, "Segoe UI", sans-serif;
   }
   main { max-width: 1000px; margin: 0 auto; padding: 32px 20px 72px; }
+  /* пока настройки не прочитаны, подписей и карточек ещё нет: не показываем недостроенную страницу */
+  body:not(.ready) main { visibility: hidden; }
   .brand { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; }
   .brand img { border-radius: 14px; box-shadow: 0 4px 16px rgba(0,0,0,.4); }
   h1 { font-size: 26px; margin: 0; }
@@ -78,6 +80,54 @@
   output { min-width: 3.2em; font-variant-numeric: tabular-nums; color: var(--muted); }
   .spacer { flex: 1; }
   #status { color: var(--muted); min-height: 1.5em; }
+
+  /* Выпадающие списки. Закрытый вид одинаков везде; раскрытый список оформляется в Chrome 135+,
+     в более старых версиях остаётся системный (поведение и клавиатура в обоих случаях родные). */
+  select {
+    appearance: none; cursor: pointer; max-width: 100%; min-height: 38px; padding-inline: 12px 36px;
+    border-radius: 10px; text-overflow: ellipsis; transition: border-color .12s, background-color .12s;
+    background: var(--field) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23f2b84b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1.5 1.5 6 6l4.5-4.5'/%3E%3C/svg%3E") no-repeat right 13px center;
+  }
+  [dir=rtl] select { background-position: left 13px center; }
+  select:hover { border-color: #5a5490; background-color: #1a1735; }
+  @supports (appearance: base-select) {
+    select, ::picker(select) { appearance: base-select; }
+    select { display: inline-flex; align-items: center; gap: 10px; min-width: 170px; background-image: none; padding-inline: 12px; }
+    select::picker-icon {
+      content: ""; width: 7px; height: 7px; margin-inline: auto 3px; flex: none;
+      border: solid var(--accent); border-width: 0 2px 2px 0; border-radius: 1px;
+      transform: translateY(-2px) rotate(45deg); transition: transform .15s;
+    }
+    select:open { border-color: var(--accent); }
+    select:open::picker-icon { transform: translateY(2px) rotate(225deg); }
+    ::picker(select) {
+      margin-block: 6px; padding: 6px; border: 1px solid var(--line); border-radius: 14px;
+      background: #2a2646; color: var(--ink); box-shadow: 0 8px 28px rgba(10,8,30,.55);
+      min-width: anchor-size(width); max-height: min(340px, 45vh); overflow-y: auto;
+      scrollbar-width: thin; scrollbar-color: #5a5490 transparent; /* ::-webkit-scrollbar на раскрытый список не действует */
+      opacity: 0; transform: translateY(-4px);
+      transition: opacity .12s, transform .12s, overlay .12s allow-discrete, display .12s allow-discrete;
+    }
+    ::picker(select):popover-open { opacity: 1; transform: none; }
+    @starting-style { ::picker(select):popover-open { opacity: 0; transform: translateY(-4px); } }
+    option { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 6px 12px; border-radius: 10px; cursor: pointer; }
+    option + option { margin-top: 2px; }
+    option:hover, option:focus-visible { background: #39335e; outline: none; }
+    option:checked { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+    option:checked:focus-visible, option:checked:hover { background: #ffca66; }
+    option:disabled { background: none; color: #6f6b94; cursor: not-allowed; }
+    option::checkmark { display: none; } /* выбранный пункт и так залит цветом, как сектор колеса */
+  }
+
+  /* Полосы прокрутки страницы, списков и полей с эмодзи */
+  ::-webkit-scrollbar { width: 12px; height: 12px; }
+  ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+  ::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 999px; background: #4a4478 padding-box; }
+  ::-webkit-scrollbar-thumb:hover { background-color: #6a63a3; }
+  ::-webkit-scrollbar-thumb:active { background-color: var(--accent); }
+  .sector textarea { cursor: auto; }
+
+  @media (prefers-reduced-motion: reduce) { select, select::picker-icon, ::picker(select) { transition: none !important; } }
   @media (max-width: 520px) { #sectors { grid-template-columns: 1fr; } }
 </style>
 </head>
@@ -120,6 +170,9 @@
     <div id="customHold" class="row" hidden>
       <div class="field"><label for="hold" data-i18n="holdBtnLabel"></label><select id="hold"></select></div>
       <div class="field"><label for="activator" data-i18n="activatorLabel"></label><select id="activator"></select></div>
+    </div>
+    <div class="row">
+      <div class="field"><label for="openAt" data-i18n="openAtLabel"></label><select id="openAt"></select></div>
     </div>
     <div id="moreRow" class="row">
       <div class="field"><label for="moreOn" data-i18n="moreOpenLabel"></label><select id="moreOn"></select></div>

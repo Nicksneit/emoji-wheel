@@ -182,12 +182,13 @@ function buildTriggerUI(s) {
   fill($("hold"), buttonOptions(), s.hold);
   fill($("activator"), anyOptions(), s.activator);
   fill($("moreOn"), [["hover", t("moreHover")], ["click", t("moreClick")]], s.moreOn);
+  fill($("openAt"), [["caret", t("openAtCaret")], ["mouse", t("openAtMouse")]], s.openAt);
   refreshTrigger();
 }
 
 function collectTrigger() {
   return {
-    mode: $("mode").value, preset: $("preset").value, moreOn: $("moreOn").value,
+    mode: $("mode").value, preset: $("preset").value, moreOn: $("moreOn").value, openAt: $("openAt").value,
     first: $("first").value, second: $("second").value, hold: $("hold").value, activator: $("activator").value
   };
 }
@@ -278,4 +279,4 @@ $("file").addEventListener("change", async () => {
   }
 });
 
-ewLoad().then(render);
+ewLoad().catch(() => ewNormalize(null)).then(render).finally(() => document.body.classList.add("ready"));
